@@ -55,13 +55,13 @@ import { createEntranceBulbsController } from "./controllers/entranceBulbsContro
 import { createLightsRig } from "./lights/lightsRig.js";
 import { createLightsController } from "./lights/lightsController.js";
 
-// ✅ Client modules (sin archivo bootstrap separado)
+// ✅ Client modules
 import { initI18nState } from "../scripts/i18nState.js";
 import { initUI } from "../scripts/uiController.js";
 import { initLoader } from "../scripts/loader.js";
 
 // ============================================================
-// Config (un solo lugar)
+// Config
 // ============================================================
 const CONFIG = {
   renderer: {
@@ -112,7 +112,7 @@ const CONFIG = {
 };
 
 // ============================================================
-// Helpers: setup por responsabilidad
+// Helpers
 // ============================================================
 function setupRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({
@@ -187,15 +187,15 @@ function buildSceneObjects(scene) {
   });
   scene.add(poles);
 
-  scene.add(createCircusTent());
+  // scene.add(createCircusTent());
 
-  scene.add(
-    createTowerTentHoles({
-      sink: -5.5,
-      innerRadius: 0.62,
-      outerRadius: 1.45,
-    })
-  );
+  // scene.add(
+  //   createTowerTentHoles({
+  //     sink: -5.5,
+  //     innerRadius: 0.62,
+  //     outerRadius: 1.45,
+  //   })
+  // );
 
   scene.add(createDomeTentRing({ height: 0.8 }));
 
@@ -214,12 +214,12 @@ function buildSceneObjects(scene) {
 function buildEntrance(scene) {
   const { angle: entranceAngle, width: entranceWidth, arch } = CONFIG.entrance;
 
-  scene.add(
-    createCircusPerimeterWithEntrance({
-      entranceWidthMeters: entranceWidth,
-      entranceAngle,
-    })
-  );
+  // scene.add(
+  //   createCircusPerimeterWithEntrance({
+  //     entranceWidthMeters: entranceWidth,
+  //     entranceAngle,
+  //   })
+  // );
 
   const entranceArch = createEntranceArch({
     angle: entranceAngle,
@@ -240,8 +240,8 @@ function buildEntrance(scene) {
     open: 0.0,
   });
 
-  scene.add(entranceCurtains);
-  scene.add(entranceArch);
+  // scene.add(entranceCurtains);
+  // scene.add(entranceArch);
 
   const bulbsController = createEntranceBulbsController(entranceArch);
   bulbsController.setMode("off");
@@ -249,7 +249,12 @@ function buildEntrance(scene) {
   return { entranceArch, bulbsController };
 }
 
-function bindViewButtons({ camera, controls, entranceBulbs, lightsController }) {
+function bindViewButtons({
+  camera,
+  controls,
+  entranceBulbs,
+  lightsController,
+}) {
   const buttons = document.querySelectorAll("[data-view]");
   buttons.forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -257,12 +262,13 @@ function bindViewButtons({ camera, controls, entranceBulbs, lightsController }) 
 
       logger.info("[ui] view click", { viewName });
 
+      // ✅ cámara
       applyView({ camera, controls, viewName, durationMs: 550 });
 
-      // ✅ luces por vista
+      // ✅ luces (único lugar que controla luces)
       lightsController.applyView(viewName);
 
-      // ✅ bulbs rule actual
+      // ✅ bulbs rule
       if (viewName === "center") entranceBulbs.setMode("twinkle");
       else entranceBulbs.setMode("off");
     });
@@ -294,6 +300,8 @@ export function initThreeScene(canvas) {
   const { camera, controls } = createCamera(renderer);
   scene.add(camera);
 
+  // ⚠️ OJO: createLights(scene) mete luces base (Ambient/Hemi/etc).
+  // Si te “ensucia” el look, ahí es donde debes ajustar.
   createLights(scene);
 
   // ✅ Rig moving heads
@@ -331,8 +339,13 @@ export function initThreeScene(canvas) {
 
     bulbsController.update(delta, elapsed);
 
-    // ✅ update moving heads
-    lightsRig.update(delta);
+    // ✅ update moving heads (suavizado / follow target)
+    lightsRig.update?.(delta);
+
+    // ✅ si tu lightsController tiene update para movimientos por vista, lo usamos sin romper
+    if (typeof lightsController.update === "function") {
+      lightsController.update(delta, elapsed);
+    }
 
     controls.update();
     composer.render();
@@ -361,10 +374,9 @@ export function initThreeScene(canvas) {
 }
 
 // ============================================================
-// Client entry (SIN bootstrapClient.entry.js)
+// Client entry
 // ============================================================
 export function startClient() {
-  // Protege SSR (por si alguien lo importa en server)
   if (typeof window === "undefined") return;
 
   window.addEventListener("DOMContentLoaded", () => {

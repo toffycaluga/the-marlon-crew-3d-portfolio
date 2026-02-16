@@ -9,6 +9,8 @@ function vec3FromArray(arr) {
 
 /**
  * Aplica una vista del viewsConfig a cámara + orbit controls.
+ * (Luces NO se controlan aquí: eso lo hace lightsController)
+ *
  * @param {object} params
  * @param {THREE.PerspectiveCamera} params.camera
  * @param {OrbitControls} params.controls

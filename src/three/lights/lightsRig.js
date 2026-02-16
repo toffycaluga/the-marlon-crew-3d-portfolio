@@ -104,6 +104,17 @@ export function createLightsRig(
     ),
   };
 
+  // ✅ Índice global: lightsRig.lights[key] => movingHead
+  const lights = {};
+  for (const [groupName, g] of Object.entries(groups)) {
+    for (const [key, light] of Object.entries(g)) {
+      if (lights[key]) {
+        logger.warn("[lightsRig] key duplicada en rig", { key, groupName });
+      }
+      lights[key] = light;
+    }
+  }
+
   function setGroup(groupName, opts = {}) {
     const g = groups[groupName];
     if (!g) {
@@ -117,13 +128,11 @@ export function createLightsRig(
       return false;
     }
 
-    // Log útil solo en debug
     logger.debug("[lightsRig] setGroup", { groupName, opts });
 
     Object.values(g).forEach((l) => {
       if (opts.on != null) l.setOn(opts.on);
 
-      // Si explícitamente apagamos, dimmer 0 sí o sí.
       if (opts.dimmer != null) {
         const next = opts.on === false ? 0 : opts.dimmer;
         l.setDimmer(next);
@@ -145,12 +154,42 @@ export function createLightsRig(
   }
 
   function update(dt) {
-    // dt inválido: no rompas el loop
     if (!Number.isFinite(dt) || dt <= 0) return;
 
     Object.values(groups).forEach((g) => {
-      Object.values(g).forEach((l) => l.update(dt));
+      Object.values(g).forEach((l) => l.update?.(dt));
     });
+  }
+
+  function setLight(lightKey, opts = {}) {
+    const l = lights[lightKey];
+    if (!l) {
+      logger.warn("[lightsRig] setLight: key no encontrado", { lightKey, opts });
+      return { ok: false, lightKey };
+    }
+
+    if (opts.on != null) l.setOn(opts.on);
+
+    if (opts.on === false) {
+      l.setDimmer(0);
+    } else if (opts.dimmer != null) {
+      l.setDimmer(opts.dimmer);
+    } else if (opts.on === true) {
+      l.setDimmer(1);
+    }
+
+    if (opts.color) l.setColor(opts.color);
+    if (opts.target) l.setTarget(opts.target);
+    if (opts.zoomDeg != null) l.setZoomDeg(opts.zoomDeg);
+    if (opts.intensity != null) l.setIntensity(opts.intensity);
+    if (opts.beamVisible != null) l.setBeamVisible(opts.beamVisible);
+
+    return { ok: true, lightKey };
+  }
+
+  function getLight(lightKey) {
+    const light = lights[lightKey];
+    return light ? { light } : null;
   }
 
   // Apaga todo al iniciar
@@ -160,7 +199,9 @@ export function createLightsRig(
     groups: Object.fromEntries(
       Object.entries(groups).map(([k, v]) => [k, Object.keys(v).length])
     ),
+    totalLights: Object.keys(lights).length,
   });
 
-  return { groups, setGroup, allOff, update };
+  // ✅ IMPORTANTE: ahora sí devolvemos lights + setLight/getLight
+  return { groups, lights, setGroup, setLight, getLight, allOff, update };
 }
