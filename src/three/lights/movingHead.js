@@ -19,15 +19,22 @@ export function createMovingHead({
   // Transform
   position = [0, 0, 0],
   rotationY = 0,
+  scale = 0.4,
 
-  // Apuntado
+  // Mounting
+  // "floor" (normal) | "truss" (colgada / de cabeza)
+  mount = "floor",
+  // micro-ajuste por si el modelo queda “al revés” al colgarlo
+  // (depende del modelo; normalmente 0 o Math.PI)
+  trussHeadYawFix = 0,
+
+  // Aim
   target = [0, 0, 0],
 
-  // Estado
+  // Light
   on = true,
   dimmer = 1.0,
 
-  // Luz
   color = "#ffffff",
   intensity = 40,
   distance = 80,
@@ -35,36 +42,42 @@ export function createMovingHead({
   penumbra = 0.35,
   decay = 2,
 
-  // Sombras
+  // Shadows
   castShadow = false,
   shadowMapSize = 1024,
 
-  // Beam visible
+  // Beam
   beamVisible = true,
-  beamLength = 40,       // largo “máximo”
-  beamRadius = 1.2,      // radio en la punta
+  beamLength = 40,
+  beamRadius = 1.2,
 
-  // Lente
+  // Lens emissive (visual “lamp”)
   lensEmissiveIntensityOn = 3.0,
   lensEmissiveIntensityOff = 0.08,
 
-  // Smooth
+  // Smooth interpolation
   smooth = true,
   smoothSpeed = 8.0,
 
-  addHelper = false,
+  // Optional gobo (SpotLight.map)
+  gobo = null,
 } = {}) {
   // ==========================================================
-  // Grupo raíz
+  // Root group
   // ==========================================================
   const group = new THREE.Group();
   group.name = name;
   group.position.set(...position);
   group.rotation.y = rotationY;
-  group.scale.setScalar(0.4);
+  group.scale.setScalar(scale);
+
+  // ✅ “colgar” el fixture (de cabeza) si va en cúpula/truss
+  if (mount === "truss") {
+    group.rotation.x = Math.PI; // queda invertido
+  }
 
   // ==========================================================
-  // Materiales
+  // Materials
   // ==========================================================
   const lensColor = toColor(color);
 
@@ -79,54 +92,41 @@ export function createMovingHead({
     roughness: 0.25,
     metalness: 0.1,
     emissive: lensColor.clone(),
-    emissiveIntensity: on
-      ? lensEmissiveIntensityOn
-      : lensEmissiveIntensityOff,
+    emissiveIntensity: on ? lensEmissiveIntensityOn : lensEmissiveIntensityOff,
   });
 
+  // ✅ Beam con transparencia “normal” (no additive por defecto)
   const matBeam = new THREE.MeshBasicMaterial({
     color: lensColor.clone(),
     transparent: true,
-    opacity: 0.05,
+    opacity: 0.09,
     depthWrite: false,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
   });
 
   // ==========================================================
-  // Geometría física
+  // Physical geometry
   // ==========================================================
   const base = new THREE.Mesh(
     new THREE.CylinderGeometry(0.7, 0.9, 0.55, 18),
     matBody
   );
   base.position.y = 0.275;
-  base.castShadow = true;
-  base.receiveShadow = true;
   group.add(base);
 
   const yoke = new THREE.Group();
   yoke.position.y = 0.55;
   group.add(yoke);
 
-  const armL = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 0.9, 0.12),
-    matBody
-  );
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.12), matBody);
   armL.position.set(-0.55, 0.45, 0);
-  armL.castShadow = true;
-  armL.receiveShadow = true;
 
   const armR = armL.clone();
   armR.position.x = 0.55;
 
-  const bridge = new THREE.Mesh(
-    new THREE.BoxGeometry(1.2, 0.12, 0.12),
-    matBody
-  );
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.12), matBody);
   bridge.position.set(0, 0.9, 0);
-  bridge.castShadow = true;
-  bridge.receiveShadow = true;
 
   yoke.add(armL, armR, bridge);
 
@@ -134,13 +134,8 @@ export function createMovingHead({
   headPivot.position.y = 0.5;
   yoke.add(headPivot);
 
-  const head = new THREE.Mesh(
-    new THREE.BoxGeometry(0.9, 0.6, 0.9),
-    matBody
-  );
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.9), matBody);
   head.position.set(0, 0.15, 0);
-  head.castShadow = true;
-  head.receiveShadow = true;
   headPivot.add(head);
 
   const lens = new THREE.Mesh(
@@ -152,16 +147,19 @@ export function createMovingHead({
   headPivot.add(lens);
 
   // ==========================================================
-  // SpotLight
+  // SpotLight + target
   // ==========================================================
   const spot = new THREE.SpotLight(
     lensColor.clone(),
     on ? intensity * clamp(dimmer, 0, 1) : 0,
-    distance,
+    Math.max(0.1, distance),
     THREE.MathUtils.degToRad(angleDeg),
     penumbra,
     decay
   );
+
+  let baseSpotDistance = Math.max(0.1, distance);
+  let effectiveSpotDistance = baseSpotDistance;
 
   spot.position.set(0, 0.12, 0.55);
   spot.castShadow = !!castShadow;
@@ -178,15 +176,31 @@ export function createMovingHead({
   spot.target = spotTarget;
 
   // ==========================================================
-  // Beam visible (cónico correcto)
+  // Optional GOBO (SpotLight.map)
+  // ==========================================================
+  const _texLoader = new THREE.TextureLoader();
+  function applyGobo(urlOrNull) {
+    if (!urlOrNull) {
+      spot.map = null;
+      return;
+    }
+    const tex = _texLoader.load(urlOrNull);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    spot.map = tex;
+  }
+  applyGobo(gobo);
+
+  // ==========================================================
+  // Beam mesh
   // ==========================================================
   const beamRadiusNear = 0.03;
-
   const beamGeom = new THREE.CylinderGeometry(
     beamRadiusNear,
     beamRadius,
-    beamLength, // largo base (se escala)
-    18,
+    beamLength,
+    50,
     1,
     true
   );
@@ -194,106 +208,82 @@ export function createMovingHead({
   const beam = new THREE.Mesh(beamGeom, matBeam);
   beam.rotation.x = -Math.PI / 2;
   beam.position.set(0, 0.12, 0.55 + beamLength / 2);
-  beam.visible = !!beamVisible && on && dimmer > 0.001;
   headPivot.add(beam);
 
+  function setBeamLengthVisual(len) {
+    const finalLen = clamp(len, 0.6, beamLength);
+    const scaleY = finalLen / beamLength;
+    beam.scale.set(1, scaleY, 1);
+    beam.position.set(0, 0.12, 0.55 + finalLen / 2);
+  }
+
   // ==========================================================
-  // Raycast helpers (corte del beam)
+  // Raycast helpers (beam cut)
   // ==========================================================
   const _raycaster = new THREE.Raycaster();
   const _lensWorld = new THREE.Vector3();
   const _targetWorld = new THREE.Vector3();
   const _dir = new THREE.Vector3();
 
-  // Posición local del “origen” del haz (en headPivot)
-  // (coincide con tu spot/lente)
   const LENS_LOCAL = new THREE.Vector3(0, 0.12, 0.55);
 
-  // largo actual (dinámico)
-  let _currentBeamLen = beamLength;
-
-  function setBeamLengthVisual(len) {
-    const finalLen = clamp(len, 0.6, beamLength); // mínimo para que no se rompa
-    _currentBeamLen = finalLen;
-
-    // Escalar el cilindro en "altura" (Y local) → después de rotar, va hacia Z
-    const scaleY = finalLen / beamLength;
-    beam.scale.set(1, scaleY, 1);
-
-    // Posicionar para que el beam salga desde el lente
-    beam.position.set(0, 0.12, 0.55 + finalLen / 2);
-  }
-
-  /**
-   * Ajusta el beam para que termine en el primer choque.
-   * colliders: array de Mesh o Group (Raycaster usa intersectObjects(colliders, true))
-   */
   function updateBeamToHit(colliders, opts = {}) {
     if (!beam.visible) return;
+
+    const { maxDistance = beamLength, minDistance = 0.6 } = opts;
+
     if (!colliders || colliders.length === 0) {
-      // si no hay colliders, vuelve al máximo
       setBeamLengthVisual(beamLength);
+      effectiveSpotDistance = baseSpotDistance;
       return;
     }
 
-    const {
-      maxDistance = beamLength,
-      minDistance = 0.6,
-      ignore = null,
-    } = opts;
-
-    // 1) origen del rayo: lente en mundo
     _lensWorld.copy(LENS_LOCAL);
     headPivot.localToWorld(_lensWorld);
 
-    // 2) dirección: hacia el target en mundo
     spotTarget.getWorldPosition(_targetWorld);
     _dir.subVectors(_targetWorld, _lensWorld).normalize();
 
-    // 3) raycast
     _raycaster.set(_lensWorld, _dir);
     _raycaster.far = maxDistance;
 
-    let hits = _raycaster.intersectObjects(colliders, true);
-
-    // 4) filtrar ignores
-    if (ignore) {
-      const ignoreSet = new Set(Array.isArray(ignore) ? ignore : [ignore]);
-      hits = hits.filter((h) => !ignoreSet.has(h.object));
-    }
-
+    const hits = _raycaster.intersectObjects(colliders, true);
     const hit = hits[0];
-    const dist = hit ? hit.distance : maxDistance;
 
+    const dist = hit ? hit.distance : maxDistance;
     const finalLen = clamp(dist, minDistance, maxDistance);
 
-    // Ajusta largo visual
     setBeamLengthVisual(finalLen);
+    effectiveSpotDistance = hit ? clamp(finalLen, 0.1, baseSpotDistance) : baseSpotDistance;
   }
 
   // ==========================================================
-  // Estado interno
+  // Internal state (smooth)
   // ==========================================================
   const state = {
     on: !!on,
     dimmer: clamp(dimmer, 0, 1),
-    intensity,
+    intensity: Math.max(0, intensity),
     color: lensColor.clone(),
-    distance,
-    angleDeg,
-    penumbra,
+    angleDeg: clamp(angleDeg, 1, 60),
+    penumbra: clamp(penumbra, 0, 1),
     target: new THREE.Vector3(...target),
     beamVisible: !!beamVisible,
   };
 
   const desired = {
-    ...state,
+    on: state.on,
+    dimmer: state.dimmer,
+    intensity: state.intensity,
     color: state.color.clone(),
+    angleDeg: state.angleDeg,
+    penumbra: state.penumbra,
     target: state.target.clone(),
+    beamVisible: state.beamVisible,
   };
 
   function applyNow() {
-    // Lente
+    // Lens
     matLens.emissive.copy(state.color);
     matLens.emissiveIntensity = state.on
       ? lensEmissiveIntensityOn * state.dimmer
@@ -302,37 +292,42 @@ export function createMovingHead({
     // Spot
     spot.color.copy(state.color);
     spot.intensity = state.on ? state.intensity * state.dimmer : 0;
-    spot.distance = state.distance;
     spot.angle = THREE.MathUtils.degToRad(state.angleDeg);
     spot.penumbra = state.penumbra;
 
+    // distance usa recorte efectivo
+    spot.distance = effectiveSpotDistance;
+
     // Beam
-    matBeam.color.copy(state.color);
     beam.visible = state.beamVisible && state.on && state.dimmer > 0.001;
+    matBeam.color.copy(state.color);
 
     // Target
     spotTarget.position.copy(state.target);
 
-    // PAN/TILT visual
+    // Aim visual (PAN/TILT)
     const worldTarget = new THREE.Vector3();
     spotTarget.getWorldPosition(worldTarget);
     headPivot.lookAt(worldTarget);
 
-    // Si el beam está encendido, vuelve al largo max por defecto.
-    // (luego updateBeamToHit lo recorta)
-    if (beam.visible) {
-      setBeamLengthVisual(beamLength);
+    // ✅ Corrección típica cuando el fixture está colgado
+    // (si notas que “mira al revés”, pon trussHeadYawFix = Math.PI)
+    if (mount === "truss" && trussHeadYawFix) {
+      headPivot.rotateY(trussHeadYawFix);
     }
   }
 
   function update(dt = 0.016) {
-    if (!smooth) return;
+    if (!smooth) {
+      if (!beam.visible) effectiveSpotDistance = baseSpotDistance;
+      applyNow();
+      return;
+    }
 
     const t = 1 - Math.exp(-smoothSpeed * dt);
 
     state.dimmer = lerp(state.dimmer, desired.dimmer, t);
     state.intensity = lerp(state.intensity, desired.intensity, t);
-    state.distance = lerp(state.distance, desired.distance, t);
     state.angleDeg = lerp(state.angleDeg, desired.angleDeg, t);
     state.penumbra = lerp(state.penumbra, desired.penumbra, t);
 
@@ -342,11 +337,16 @@ export function createMovingHead({
     state.on = desired.on;
     state.beamVisible = desired.beamVisible;
 
+    if (!beam.visible) effectiveSpotDistance = baseSpotDistance;
+
     applyNow();
   }
 
   applyNow();
 
+  // ==========================================================
+  // API
+  // ==========================================================
   return {
     group,
 
@@ -354,16 +354,26 @@ export function createMovingHead({
     setDimmer: (v) => (desired.dimmer = clamp(v, 0, 1)),
     setColor: (c) => (desired.color = toColor(c)),
     setIntensity: (v) => (desired.intensity = Math.max(0, v)),
-    setDistance: (v) => (desired.distance = Math.max(0.1, v)),
+
+    setDistance: (v) => {
+      baseSpotDistance = Math.max(0.1, v);
+      if (!beam.visible) effectiveSpotDistance = baseSpotDistance;
+    },
+
     setZoomDeg: (v) => (desired.angleDeg = clamp(v, 1, 60)),
     setPenumbra: (v) => (desired.penumbra = clamp(v, 0, 1)),
+
     setTarget: (v) => {
       if (Array.isArray(v)) desired.target.set(...v);
       else desired.target.copy(v);
     },
+
     setBeamVisible: (v) => (desired.beamVisible = !!v),
 
+    setGobo: (url) => applyGobo(url),
+    clearGobo: () => applyGobo(null),
+
     update,
-    updateBeamToHit, // ✅ NUEVO
+    updateBeamToHit,
   };
 }

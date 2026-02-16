@@ -28,9 +28,18 @@ function buildGroup(scene, list, defaults, groupName) {
       name: cfg.name,
       position: cfg.position,
       target: cfg.target,
+
+      mount: cfg.mount,                     // ✅
+      trussHeadYawFix: cfg.trussHeadYawFix, // ✅
+
+      rotationY: cfg.rotationY ?? 0,
+      scale: cfg.scale ?? 0.4,
+
       on: false,
       dimmer: 0,
     });
+
+
 
     scene.add(l.group);
     group[cfg.key] = l;

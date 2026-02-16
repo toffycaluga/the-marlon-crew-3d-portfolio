@@ -20,6 +20,7 @@ export function createStage() {
   stage.position.y = STAGE.height / 2;
   stage.castShadow = true;
   stage.receiveShadow = true;
+  stage.userData.beamCollider = true;
 
   return stage;
 }

@@ -134,6 +134,7 @@ export function createGallery() {
 
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      mesh.userData.beamCollider = true;
 
       group.add(mesh);
     }

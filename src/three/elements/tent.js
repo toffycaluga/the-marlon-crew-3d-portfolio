@@ -138,10 +138,12 @@ export function createCircusTent({
   const outside = new THREE.Mesh(geom, matOutside);
   outside.castShadow = true;
   outside.receiveShadow = true;
+  outside.userData.beamCollider = true;
 
   const inside = new THREE.Mesh(geom, matInside);
   inside.castShadow = false;
   inside.receiveShadow = true;
+  inside.userData.beamCollider = true;
 
   group.add(outside, inside);
   return group;

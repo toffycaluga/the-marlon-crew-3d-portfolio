@@ -76,6 +76,9 @@ export function createBackstageCurtains() {
   const left = makeCurtainHalf({ side: "left", mat });
   const right = makeCurtainHalf({ side: "right", mat });
 
+  left.userData.beamCollider = true;
+  right.userData.beamCollider = true;
+
   g.add(left, right);
 
   // Colgar desde el travesaño del backstage:

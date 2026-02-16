@@ -15,6 +15,7 @@ export function createCircusBase() {
   const base = new THREE.Mesh(geometry, material);
   base.rotation.x = -Math.PI / 2;
   base.receiveShadow = true;
+  base.userData.beamCollider = true;
 
   return base;
 }
