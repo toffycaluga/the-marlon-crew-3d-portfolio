@@ -2,7 +2,9 @@
 
 An interactive 3D scene of a circus stage for **The Marlon Crew**, built with Three.js. Visitors move between predefined camera views, and each view applies its own lighting preset.
 
-> **Status:** completed portfolio piece; last change February 2026. No public demo is linked from this repository.
+> **Status:** completed portfolio piece; last change February 2026.
+
+**Live demo:** <https://the-marlon-crew-3d-portfolio.vercel.app/>
 
 ## Goal
 
