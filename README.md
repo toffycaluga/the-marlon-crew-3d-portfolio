@@ -1,81 +1,62 @@
-# The Marlon Crew – 3D Portfolio
+# The Marlon Crew · 3D Portfolio
 
-An immersive 3D portfolio created for **The Marlon Crew**, designed to showcase a real-scale circus environment through interactive visuals, dynamic lighting, and spatial composition.
+An interactive 3D scene of a circus stage for **The Marlon Crew**, built with Three.js. Visitors move between predefined camera views, and each view applies its own lighting preset.
 
-This project combines artistic direction and technical implementation to present a digital stage inspired by real circus productions.
+> **Status:** completed portfolio piece; last change February 2026. No public demo is linked from this repository.
 
----
+## Goal
 
-## 🎪 Project Overview
+Communicate the identity and atmosphere of the company through a navigable, procedurally built stage, not to simulate a full show or to provide a reusable engine.
 
-This 3D portfolio represents a custom-built circus stage featuring:
+## Implemented features
 
-- Real-world scale geometry
-- Custom truss and stage structures
-- Programmable moving-head lighting
-- Scene-based lighting presets
-- Interactive camera views
+Verified against the code (`src/three`):
 
-The goal is not to simulate a full show, but to **communicate identity, atmosphere, and technical precision** through an immersive experience.
+- Scene built **procedurally with Three.js**: stage, truss, towers, dome, tent, safety nets, gallery seating, curtains and a trapeze platform (`src/three/elements`). No external 3D models are used.
+- **Moving-head lighting rig** (`lights/movingHead.js`, `lightsRig.js`) with positions defined as data.
+- **Lighting presets per camera view** (`lights/presets`, `viewsConfig.js`).
+- Camera navigation with `OrbitControls`.
+- Post-processing with **UnrealBloom** and **ACES Filmic** tone mapping (`initScene.js`).
+- Loading screen and entrance bulb animation.
+- UI texts in **Spanish and English** (`src/i18n`).
 
----
+## Stack
 
-## 💡 Key Features
+Astro 5 · Three.js · JavaScript (ES modules)
 
-- **Real-scale 3D environment** inspired by professional circus setups  
-- **Modular moving-head lighting system**, grouped and data-driven  
-- **Scene-based lighting control** tied to camera views  
-- **Custom-built structures** (stage, truss, towers, dome, backstage)  
-- **Smooth camera navigation** for exploration and presentation  
-- **Performance-conscious architecture** using reusable components  
+## Structure
 
----
+```
+src/
+├── three/        # scene, camera, views, lights (rig, presets), elements
+├── components/   # Astro shell and Three.js boot
+├── scripts/      # loader, UI controller, i18n state
+├── i18n/         # es.json, en.json
+└── pages/        # index.astro
+public/textures/  # texture assets
+```
 
-## 🛠️ Technical Stack
+## Run locally
 
-- **Three.js** – 3D rendering and scene management  
-- **JavaScript (ES Modules)** – modular architecture  
-- **Custom lighting rig system** – data-driven positioning and grouping  
-- **Post-processing effects** – bloom and tone mapping  
+```bash
+git clone https://github.com/toffycaluga/the-marlon-crew-3d-portfolio.git
+cd the-marlon-crew-3d-portfolio
+npm install
+npm run dev      # Astro dev server
+npm run build
+npm run preview
+```
 
-No external 3D models are used — all structures are built procedurally.
+## Testing and CI
 
----
+No automated tests or CI are configured.
 
-## 🧠 Design Philosophy
+## Known limitations
 
-This project follows a few core principles:
+- Desktop browser with WebGL is expected; mobile performance has not been measured here.
+- No automated tests.
+- Screenshots are not included yet.
 
-- **Data over hardcoding** – lights and rigs are defined through configuration files  
-- **Separation of concerns** – visuals, logic, and control layers are clearly separated  
-- **Real-world inspiration** – dimensions and layouts reflect real circus setups  
-- **Clarity over complexity** – systems are designed to be readable and extensible  
+## Author
 
----
-
-## 🎯 Purpose
-
-This project was created as:
-
-- A **creative and technical portfolio**
-- A way to explore **lighting design concepts** in 3D
-- A foundation for future **interactive or visualization tools**
-
-It is not intended as a generic engine or production-ready framework.
-
----
-
-## 👤 Author
-
-Created by **Toffy Caluga**  
-Creative Developer & Circus Artist  
-
-This project reflects a blend of technical problem-solving and artistic background, combining software development with real-world performance experience.
-
----
-
-## 📌 Notes
-
-This repository is primarily intended for portfolio and demonstration purposes.  
-Feel free to explore the code structure and architecture.
-
+**Abraham Lillo (Toffy Caluga)** · [LinkedIn](https://www.linkedin.com/in/abraham-lillo-lillo/) · [Portfolio](https://toffycaluga-portfolio.cirxoft.app/)
